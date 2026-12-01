@@ -124,6 +124,7 @@ app.MapGroup("/api/chat").MapChatEndpoints();
 app.MapServiceEndpoints();
 app.MapStoreEndpoints();
 app.MapStoreStaffEndpoints();
+app.MapDealEndpoints();
 
 // =======================================================================
 // LOCATIONS
