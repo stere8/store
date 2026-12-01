@@ -32,6 +32,7 @@ namespace EStore.Api.Data
         {
             var isSqlServer = Database.ProviderName?.Contains("SqlServer", StringComparison.OrdinalIgnoreCase) == true;
             ConfigureServiceModels(m);
+            ConfigureStoreModels(m);
 
             // Tenant
             m.Entity<Tenant>(e =>

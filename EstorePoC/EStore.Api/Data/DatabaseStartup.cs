@@ -50,7 +50,8 @@ public static class DatabaseStartup
             """);
         foreach (var (version, file) in new[] {
             ("20261004_marketplace", "PostgresMarketplace.sql"),
-            ("20261024_services_bookings", "PostgresServices.sql") })
+            ("20261024_services_bookings", "PostgresServices.sql"),
+            ("20261201_vendor_stores", "PostgresVendorStores.sql") })
         {
             var applied = db.Database.SqlQueryRaw<int>(
                 """SELECT COUNT(*)::integer AS "Value" FROM "__EStoreSchemaVersions" WHERE "Id" = {0}""",
