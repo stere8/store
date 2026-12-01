@@ -225,7 +225,10 @@ public sealed class ServiceBookingIntegrationTests
             await db.SaveChangesAsync();
             Assert.Equal(schema, await db.Database.SqlQueryRaw<string>("SELECT current_schema() AS \"Value\"").SingleAsync());
             // Only the new, empty tables in this test-owned schema are removed to reproduce an old installation.
-            await db.Database.ExecuteSqlRawAsync("DROP TABLE \"ServiceBookings\"; DROP TABLE \"ServiceSchedules\"; DROP TABLE \"Services\";");
+            await db.Database.ExecuteSqlRawAsync("""
+                DROP TABLE "ServiceBookings", "ServiceSchedules", "Services",
+                    "FavoriteStores", "StoreStaffAccounts", "VendorStores", "VendorDeals", "VendorDiscounts";
+                """);
             DatabaseStartup.EnsureCreated(db, NullLogger.Instance);
             DatabaseStartup.EnsureCreated(db, NullLogger.Instance);
             db.ChangeTracker.Clear();
@@ -234,7 +237,15 @@ public sealed class ServiceBookingIntegrationTests
             Assert.Equal(7, preserved.StockQuantity);
             Assert.Equal("https://example.invalid/preserved.png", preserved.ImageUrl);
             Assert.Empty(await db.ServiceOfferings.ToListAsync());
+            Assert.Empty(await db.VendorStores.ToListAsync());
+            Assert.Empty(await db.StoreStaffAccounts.ToListAsync());
+            Assert.Empty(await db.VendorDeals.ToListAsync());
+            Assert.Empty(await db.VendorDiscounts.ToListAsync());
+            Assert.Empty(await db.FavoriteStores.ToListAsync());
             Assert.Equal(1, await db.Database.SqlQueryRaw<int>("SELECT COUNT(*)::integer AS \"Value\" FROM \"__EStoreSchemaVersions\" WHERE \"Id\" = '20261024_services_bookings'").SingleAsync());
+            Assert.Equal(5, await db.Database.SqlQueryRaw<int>("""
+                SELECT COUNT(*)::integer AS "Value" FROM "__EStoreSchemaVersions" WHERE "Id" LIKE '20261201_%'
+                """).SingleAsync());
         }
         finally
         {

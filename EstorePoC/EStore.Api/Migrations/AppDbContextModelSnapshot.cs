@@ -345,6 +345,30 @@ namespace EStore.Api.Migrations
                     b.ToTable("CustomerPointBalances");
                 });
 
+            modelBuilder.Entity("EStore.Api.Models.FavoriteStore", b =>
+                {
+                    b.Property<string>("TenantId")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("TenantId", "CustomerId", "StoreId");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("TenantId", "CustomerId", "SavedAt");
+
+                    b.ToTable("FavoriteStores");
+                });
+
             modelBuilder.Entity("EStore.Api.Models.Location", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1495,6 +1519,17 @@ namespace EStore.Api.Migrations
                     b.Navigation("Customer");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("EStore.Api.Models.FavoriteStore", b =>
+                {
+                    b.HasOne("EStore.Api.Models.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
                 });
 
             modelBuilder.Entity("EStore.Api.Models.PointTransaction", b =>
