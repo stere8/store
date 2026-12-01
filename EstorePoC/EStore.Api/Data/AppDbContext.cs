@@ -35,6 +35,7 @@ namespace EStore.Api.Data
             ConfigureStoreModels(m);
             ConfigureStoreStaff(m);
             ConfigureDeals(m);
+            ConfigureDiscounts(m);
 
             // Tenant
             m.Entity<Tenant>(e =>

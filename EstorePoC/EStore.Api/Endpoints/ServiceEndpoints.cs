@@ -1,5 +1,6 @@
 using EStore.Api.Data;
 using EStore.Api.DTOs;
+using EStore.Api.Models;
 using EStore.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,14 +11,15 @@ public static class ServiceEndpoints
     public static IEndpointRouteBuilder MapServiceEndpoints(this IEndpointRouteBuilder app)
     {
         var catalog = app.MapGroup("/api/services").WithTags("Services");
-        catalog.MapGet("", (ServiceCatalogService services, Guid? vendorId, Guid? categoryId,
-            int page = 1, int pageSize = 20) => ListServices(services, false, vendorId, categoryId, page, pageSize))
+        catalog.MapGet("", (ServiceCatalogService services, DiscountPricing pricing, Guid? vendorId, Guid? categoryId,
+            int page = 1, int pageSize = 20) => ListServices(services, false, vendorId, categoryId, page, pageSize, pricing))
             .Produces<ServicePageDto>().Produces(400);
-        catalog.MapGet("/{id:guid}", async (ServiceCatalogService services, Guid id) =>
+        catalog.MapGet("/{id:guid}", async (ServiceCatalogService services, DiscountPricing pricing, Guid id) =>
         {
             var service = await services.Query.FirstOrDefaultAsync(s => s.Id == id && s.Active &&
                 s.Vendor!.Active && s.Vendor.Verified);
-            return service is null ? Results.NotFound() : Results.Ok(ServiceCatalogService.ToDto(service));
+            if (service is null) return Results.NotFound();
+            return Results.Ok(ServiceView(service, await pricing.ForServices([service])));
         }).Produces<ServiceDto>().Produces(404);
         catalog.MapGet("/{id:guid}/availability", (ServiceBookingService bookings, Guid id, DateOnly from, DateOnly to) =>
             bookings.Availability(id, from, to)).Produces<ServiceAvailabilityDto>().Produces(400).Produces(404);
@@ -88,7 +90,7 @@ public static class ServiceEndpoints
     }
 
     private static async Task<IResult> ListServices(ServiceCatalogService catalog, bool admin, Guid? vendorId,
-        Guid? categoryId, int page, int pageSize)
+        Guid? categoryId, int page, int pageSize, DiscountPricing? pricing = null)
     {
         if (page is < 1 or > 10000 || pageSize is < 1 or > 100) return Results.BadRequest();
         var query = catalog.Query.AsNoTracking();
@@ -96,7 +98,17 @@ public static class ServiceEndpoints
         if (vendorId.HasValue) query = query.Where(s => s.VendorId == vendorId);
         if (categoryId.HasValue) query = query.Where(s => s.CategoryId == categoryId);
         var rows = await query.OrderBy(s => s.Name).ThenBy(s => s.Id).Skip((page - 1) * pageSize).Take(pageSize + 1).ToListAsync();
-        return Results.Ok(new ServicePageDto(rows.Take(pageSize).Select(ServiceCatalogService.ToDto).ToList(), page, pageSize, rows.Count > pageSize));
+        var visible = rows.Take(pageSize).ToArray();
+        var discounts = pricing is null ? [] : await pricing.ForServices(visible);
+        return Results.Ok(new ServicePageDto(visible.Select(s => ServiceView(s, discounts)).ToList(),
+            page, pageSize, rows.Count > pageSize));
+    }
+
+    private static ServiceDto ServiceView(ServiceOffering service, Dictionary<Guid, DiscountedPrice> discounts)
+    {
+        var view = ServiceCatalogService.ToDto(service);
+        return discounts.TryGetValue(service.Id, out var discount)
+            ? view with { Price = discount.Price, Discount = discount } : view;
     }
 
     private static async Task<ServiceActor?> Resolve(HttpContext context, AppDbContext db, VendorAuthService auth, string role)

@@ -22,7 +22,7 @@ public static class ServiceFeeEndpoints
         return app;
     }
 
-    private static async Task<IResult> CartQuote(HttpContext context, AppDbContext db, Guid cartId)
+    private static async Task<IResult> CartQuote(HttpContext context, AppDbContext db, DiscountPricing pricing, Guid cartId)
     {
         var admin = await StoreIdentity.IsAdminAsync(context);
         var subject = admin ? null : await StoreIdentity.CustomerSubjectAsync(context);
@@ -37,8 +37,9 @@ public static class ServiceFeeEndpoints
         ServiceFeeQuote quote;
         try
         {
-            // Match the existing reservation calculation: current catalog price, never client totals or stale snapshots.
-            quote = ServiceFeeCalculator.CalculateCart(cart.Items.Select(i => new CartFeeLine(i.Product!.Price, i.Quantity)));
+            var discounts = await pricing.ForProducts(cart.Items.Select(i => i.Product!));
+            quote = ServiceFeeCalculator.CalculateCart(cart.Items.Select(i => new CartFeeLine(
+                DiscountPricing.Effective(discounts, i.ProductId, i.Product!.Price), i.Quantity)));
         }
         catch (Exception ex) when (ex is ArgumentException or OverflowException)
         { return Results.Conflict(new { error = "The cart contains invalid quantities/prices or exceeds the supported subtotal. Update the cart." }); }

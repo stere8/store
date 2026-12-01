@@ -40,6 +40,7 @@ builder.Services.AddScoped<CategoryFormService>();
 builder.Services.AddScoped<ProductCatalogService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ServiceCatalogService>();
+builder.Services.AddScoped<DiscountPricing>();
 builder.Services.AddScoped<ServiceBookingService>();
 builder.Services.AddRateLimiter(options =>
 {
@@ -125,6 +126,7 @@ app.MapServiceEndpoints();
 app.MapStoreEndpoints();
 app.MapStoreStaffEndpoints();
 app.MapDealEndpoints();
+app.MapDiscountEndpoints();
 
 // =======================================================================
 // LOCATIONS
@@ -337,14 +339,16 @@ app.MapGroup("/api/products").MapProductsEndpoints();
 // =======================================================================
 
 // Ensure a customer has one active cart
-app.MapPost("/api/carts/ensure", async (AppDbContext db, EnsureCartDto dto) =>
+app.MapPost("/api/carts/ensure", async (AppDbContext db, DiscountPricing pricing, EnsureCartDto dto) =>
 {
     var tenant = db.CurrentTenantId!;
     var exists = await db.Customers.AnyAsync(c => c.Id == dto.CustomerId && c.TenantId == tenant);
     if (!exists) return Results.BadRequest(new { error = "Customer not found in this tenant." });
 
     var cart = await db.ShoppingCarts
+        .AsNoTracking()
         .Include(c => c.Items)
+        .ThenInclude(i => i.Product)
         .FirstOrDefaultAsync(c => c.TenantId == tenant && c.CustomerId == dto.CustomerId && c.IsActive);
 
     if (cart is null)
@@ -361,11 +365,11 @@ app.MapPost("/api/carts/ensure", async (AppDbContext db, EnsureCartDto dto) =>
         await db.SaveChangesAsync();
     }
 
-    return Results.Ok(cart);
+    return Results.Ok(await pricing.RefreshCartView(cart));
 });
 
 // Add or increment an item in a cart
-app.MapPost("/api/carts/{cartId:guid}/items", async (AppDbContext db, Guid cartId, AddCartItemDto dto) =>
+app.MapPost("/api/carts/{cartId:guid}/items", async (AppDbContext db, DiscountPricing pricing, Guid cartId, AddCartItemDto dto) =>
 {
     if (dto.Quantity <= 0)
         return Results.BadRequest(new { error = "Quantity must be > 0." });
@@ -381,6 +385,8 @@ app.MapPost("/api/carts/{cartId:guid}/items", async (AppDbContext db, Guid cartI
     if (product is null)
         return Results.BadRequest(new { error = "Product not found or inactive in this tenant." });
 
+    var discounts = await pricing.ForProducts([product]);
+    var price = DiscountPricing.Effective(discounts, product.Id, product.Price);
     var existing = cart.Items.FirstOrDefault(i => i.ProductId == dto.ProductId);
     if (existing is null)
     {
@@ -390,37 +396,39 @@ app.MapPost("/api/carts/{cartId:guid}/items", async (AppDbContext db, Guid cartI
             ShoppingCartId = cart.Id,
             ProductId = dto.ProductId,
             Quantity = dto.Quantity,
-            UnitPrice = product.Price,
-            LineTotal = product.Price * dto.Quantity
+            UnitPrice = price,
+            LineTotal = price * dto.Quantity
         });
     }
     else
     {
         existing.Quantity += dto.Quantity;
-        existing.UnitPrice = product.Price;
-        existing.LineTotal = product.Price * existing.Quantity;
+        existing.UnitPrice = price;
+        existing.LineTotal = price * existing.Quantity;
     }
 
     cart.UpdatedAt = DateTimeOffset.UtcNow;
     await db.SaveChangesAsync();
 
     var hydratedCart = await db.ShoppingCarts
+        .AsNoTracking()
         .Include(c => c.Items)
         .ThenInclude(i => i.Product)
         .FirstOrDefaultAsync(c => c.Id == cartId && c.TenantId == tenant);
 
-    return Results.Ok(hydratedCart ?? cart);
+    return Results.Ok(await pricing.RefreshCartView(hydratedCart ?? cart));
 });
 
 // Get a cart with items
-app.MapGet("/api/carts/{cartId:guid}", async (AppDbContext db, Guid cartId) =>
+app.MapGet("/api/carts/{cartId:guid}", async (AppDbContext db, DiscountPricing pricing, Guid cartId) =>
 {
     var tenant = db.CurrentTenantId!;
     var cart = await db.ShoppingCarts
+        .AsNoTracking()
         .Include(c => c.Items)
         .ThenInclude(i => i.Product)
         .FirstOrDefaultAsync(c => c.Id == cartId && c.TenantId == tenant);
-    return cart is null ? Results.NotFound() : Results.Ok(cart);
+    return cart is null ? Results.NotFound() : Results.Ok(await pricing.RefreshCartView(cart));
 });
 
 // Remove an item from cart
@@ -448,7 +456,7 @@ app.MapDelete("/api/carts/{cartId:guid}/items/{productId:guid}", async (AppDbCon
 // =======================================================================
 
 // Create a reservation
-app.MapPost("/api/reservations", async (AppDbContext db, CreateReservationDto dto) =>
+app.MapPost("/api/reservations", async (AppDbContext db, DiscountPricing pricing, CreateReservationDto dto) =>
 {
     var tenantId = db.CurrentTenantId!;
     if (dto.VendorId == Guid.Empty)
@@ -522,11 +530,12 @@ app.MapPost("/api/reservations", async (AppDbContext db, CreateReservationDto dt
         ExpiresAt = ProgramHelpers.ComputeExpiry(db, tenantId)
     };
 
+    var discounts = await pricing.ForProducts(products, reservation.CreatedAt);
     decimal total = 0m;
     foreach (var item in dto.Items)
     {
         var prod = products.First(p => p.Id == item.ProductId);
-        var unit = prod.Price;
+        var unit = DiscountPricing.Effective(discounts, prod.Id, prod.Price);
         var line = unit * item.Quantity;
 
         reservation.Items.Add(new ReservationItem

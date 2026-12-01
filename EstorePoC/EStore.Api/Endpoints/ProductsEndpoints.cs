@@ -22,14 +22,25 @@ public static class ProductsEndpoints
     private static IQueryable<Product> Query(AppDbContext db) =>
         db.Products.Include(p => p.Vendor).Include(p => p.Category);
 
-    private static async Task<IResult> List(AppDbContext db) =>
-        Results.Ok((await Query(db).Where(p => p.Active).OrderBy(p => p.Name).ToListAsync())
-            .Select(ProductCatalogService.ToDto));
+    private static async Task<IResult> List(AppDbContext db, DiscountPricing pricing)
+    {
+        var products = await Query(db).AsNoTracking().Where(p => p.Active).OrderBy(p => p.Name).ToListAsync();
+        var discounts = await pricing.ForProducts(products);
+        return Results.Ok(products.Select(p => PublicView(p, discounts)));
+    }
 
-    private static async Task<IResult> Get(AppDbContext db, Guid id)
+    private static async Task<IResult> Get(AppDbContext db, DiscountPricing pricing, Guid id)
     {
         var product = await Query(db).FirstOrDefaultAsync(p => p.Id == id && p.Active);
-        return product is null ? Results.NotFound() : Results.Ok(ProductCatalogService.ToDto(product));
+        if (product is null) return Results.NotFound();
+        return Results.Ok(PublicView(product, await pricing.ForProducts([product])));
+    }
+
+    private static CatalogProductDto PublicView(Product product, Dictionary<Guid, DiscountedPrice> discounts)
+    {
+        var view = ProductCatalogService.ToDto(product);
+        return discounts.TryGetValue(product.Id, out var discount)
+            ? view with { Price = discount.Price, Discount = discount } : view;
     }
 
     private static async Task<IResult> Create(AppDbContext db, ProductCatalogService catalog, ProductCreateDto dto)
