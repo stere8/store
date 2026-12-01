@@ -116,6 +116,7 @@ app.MapGroup("/api/admin").RequireAuthorization(AuthenticationSetup.Admin).MapAd
 app.MapGroup("/api/vendors").MapVendorProfileEndpoints();
 app.MapGroup("/api/chat").MapChatEndpoints();
 app.MapServiceEndpoints();
+app.MapStoreEndpoints();
 
 // =======================================================================
 // LOCATIONS
