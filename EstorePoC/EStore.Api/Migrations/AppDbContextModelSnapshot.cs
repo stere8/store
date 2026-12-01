@@ -1238,6 +1238,63 @@ namespace EStore.Api.Migrations
                     b.ToTable("Vendors");
                 });
 
+            modelBuilder.Entity("EStore.Api.Models.VendorDeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
+
+                    b.Property<string>("ProductIdsJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<bool>("Published")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ServiceIdsJson")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("TenantId", "Published", "EndsAt");
+
+                    b.HasIndex("TenantId", "VendorId", "StartsAt");
+
+                    b.ToTable("VendorDeals");
+                });
+
             modelBuilder.Entity("EStore.Api.Models.VendorStore", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1639,6 +1696,17 @@ namespace EStore.Api.Migrations
                     b.Navigation("Location");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("EStore.Api.Models.VendorDeal", b =>
+                {
+                    b.HasOne("EStore.Api.Models.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Vendor");
                 });
 
             modelBuilder.Entity("EStore.Api.Models.VendorStore", b =>
