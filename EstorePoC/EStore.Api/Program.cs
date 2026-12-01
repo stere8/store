@@ -44,6 +44,12 @@ builder.Services.AddScoped<ServiceBookingService>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("staff-login", context => RateLimitPartition.GetFixedWindowLimiter(
+        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 12, Window = TimeSpan.FromMinutes(1), QueueLimit = 0
+        }));
     options.AddPolicy("admin-login", context => RateLimitPartition.GetFixedWindowLimiter(
         context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
@@ -117,6 +123,7 @@ app.MapGroup("/api/vendors").MapVendorProfileEndpoints();
 app.MapGroup("/api/chat").MapChatEndpoints();
 app.MapServiceEndpoints();
 app.MapStoreEndpoints();
+app.MapStoreStaffEndpoints();
 
 // =======================================================================
 // LOCATIONS
