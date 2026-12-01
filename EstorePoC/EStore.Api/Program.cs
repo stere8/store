@@ -127,6 +127,7 @@ app.MapStoreEndpoints();
 app.MapStoreStaffEndpoints();
 app.MapDealEndpoints();
 app.MapDiscountEndpoints();
+app.MapFavoriteStoreEndpoints();
 
 // =======================================================================
 // LOCATIONS

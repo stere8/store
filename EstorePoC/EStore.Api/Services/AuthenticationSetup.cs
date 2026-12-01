@@ -81,6 +81,8 @@ public static class AuthenticationSetup
                     context.Resource is HttpContext http &&
                     context.User.FindFirstValue("tenantId") == (string?)http.Items["TenantId"]);
             });
+            options.AddPolicy(Customer, policy => policy.AddAuthenticationSchemes(Customer)
+                .RequireAuthenticatedUser().RequireClaim("sub"));
             options.AddPolicy("CustomerOrAdmin", policy =>
             {
                 policy.AddAuthenticationSchemes(Admin, Customer).RequireAuthenticatedUser();
