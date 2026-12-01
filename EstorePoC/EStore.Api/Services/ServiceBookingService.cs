@@ -12,7 +12,7 @@ namespace EStore.Api.Services;
 
 public sealed record ServiceActor(string Role, Guid Id, string? Subject = null);
 
-public sealed class ServiceBookingService(AppDbContext db, TimeProvider clock)
+public sealed class ServiceBookingService(AppDbContext db, TimeProvider clock, DiscountPricing pricing)
 {
     public DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -152,10 +152,12 @@ public sealed class ServiceBookingService(AppDbContext db, TimeProvider clock)
             return Results.BadRequest(new { error = "Choose a published available slot within the notice and booking window." });
         var end = start.AddMinutes(service.DurationMinutes);
         if (await Overlaps(service.VendorId, start, end)) return SlotConflict();
+        var discounts = await pricing.ForServices([service], new DateTimeOffset(now));
         var booking = new ServiceBooking {
             TenantId = db.CurrentTenantId!, VendorId = service.VendorId, ServiceId = service.Id,
             CustomerId = customerId, CustomerSubject = customer.Username, ClientBookingId = dto.ClientBookingId,
-            ServiceName = service.Name, Price = service.Price, DurationMinutes = service.DurationMinutes,
+            ServiceName = service.Name, Price = DiscountPricing.Effective(discounts, service.Id, service.Price),
+            DurationMinutes = service.DurationMinutes,
             StartsAtUtc = start, RequestedStartsAtUtc = start, EndsAtUtc = end, TimeZone = schedule.TimeZone,
             Notes = NormalizeNotes(dto.Notes), CreatedAtUtc = now, UpdatedAtUtc = now
         };

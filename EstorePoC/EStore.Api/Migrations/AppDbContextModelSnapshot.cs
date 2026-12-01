@@ -1295,6 +1295,57 @@ namespace EStore.Api.Migrations
                     b.ToTable("VendorDeals");
                 });
 
+            modelBuilder.Entity("EStore.Api.Models.VendorDiscount", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Target")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("TenantId")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("VendorId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VendorId");
+
+                    b.HasIndex("TenantId", "VendorId", "EndsAt");
+
+                    b.HasIndex("TenantId", "Target", "TargetId", "Active");
+
+                    b.ToTable("VendorDiscounts");
+                });
+
             modelBuilder.Entity("EStore.Api.Models.VendorStore", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1699,6 +1750,17 @@ namespace EStore.Api.Migrations
                 });
 
             modelBuilder.Entity("EStore.Api.Models.VendorDeal", b =>
+                {
+                    b.HasOne("EStore.Api.Models.Vendor", "Vendor")
+                        .WithMany()
+                        .HasForeignKey("VendorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Vendor");
+                });
+
+            modelBuilder.Entity("EStore.Api.Models.VendorDiscount", b =>
                 {
                     b.HasOne("EStore.Api.Models.Vendor", "Vendor")
                         .WithMany()

@@ -82,6 +82,23 @@ public sealed partial class StoreFeatureTests
 
         public IServiceScope Scope() => app.Services.CreateScope();
 
+        public async Task<(HttpClient Http, Guid Id)> Customer(string suffix, string phone)
+        {
+            var client = Client();
+            var subject = "user_test_" + suffix;
+            var token = new JwtSecurityToken("https://marketplace-feature-tests.invalid", null,
+                [new Claim("sub", subject), new Claim("azp", "http://localhost:3000")],
+                DateTime.UtcNow.AddMinutes(-1), DateTime.UtcNow.AddMinutes(10),
+                new SigningCredentials(new RsaSecurityKey(rsa), SecurityAlgorithms.RsaSha256));
+            client.DefaultRequestHeaders.Authorization = new("Bearer", new JwtSecurityTokenHandler().WriteToken(token));
+            var profile = await Read(await client.PostAsJsonAsync("/api/customers", new
+            {
+                username = subject, fullName = "Test shopper " + suffix, phoneNumber = phone,
+                email = suffix + "@example.invalid"
+            }), HttpStatusCode.Created);
+            return (client, profile.GetProperty("id").GetGuid());
+        }
+
         public async Task<OwnerClient> Owner()
         {
             var http = Client();

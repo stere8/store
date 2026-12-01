@@ -53,7 +53,8 @@ public static class DatabaseStartup
             ("20261024_services_bookings", "PostgresServices.sql"),
             ("20261201_vendor_stores", "PostgresVendorStores.sql"),
             ("20261201_store_staff", "PostgresStoreStaff.sql"),
-            ("20261201_vendor_deals", "PostgresVendorDeals.sql") })
+            ("20261201_vendor_deals", "PostgresVendorDeals.sql"),
+            ("20261201_vendor_discounts", "PostgresVendorDiscounts.sql") })
         {
             var applied = db.Database.SqlQueryRaw<int>(
                 """SELECT COUNT(*)::integer AS "Value" FROM "__EStoreSchemaVersions" WHERE "Id" = {0}""",

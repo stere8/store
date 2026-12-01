@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using EStore.Api.Services;
 
 namespace EStore.Api.DTOs;
 
@@ -10,7 +12,11 @@ public record ServiceWriteDto(string Name, Guid? CategoryId, decimal Price, int 
 public record ServiceDto(Guid Id, Guid VendorId, string VendorName, string? VendorLogoUrl, Guid CategoryId,
     string? Category, string Name, string? Description, decimal Price, int DurationMinutes, int SlotIntervalMinutes,
     int BookingWindowDays, int MinimumNoticeMinutes, string? ImageUrl, Dictionary<string, JsonElement> Attributes,
-    bool Active, DateTime CreatedAt, DateTime UpdatedAt);
+    bool Active, DateTime CreatedAt, DateTime UpdatedAt)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DiscountedPrice? Discount { get; init; }
+}
 public record ServicePageDto(IReadOnlyList<ServiceDto> Items, int Page, int PageSize, bool HasMore);
 
 public record ServiceHoursDto(int DayOfWeek, string StartTime, string EndTime);
